@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1084978179217",
+    "project_id": "dynamiteapp-d1bfd",
+    "storage_bucket": "dynamiteapp-d1bfd.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1084978179217:android:7d3531c39cce10b445a330",
+        "android_client_info": {
+          "package_name": "com.example.studymaterial"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCztrGrfT4fLxPcVv54OJXbK4lPD95N300"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

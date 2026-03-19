@@ -1,0 +1,51 @@
+name: studymaterial
+description: A new Flutter project.
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.1.2 <4.0.0'
+
+dependencies:
+  sqflite: ^2.3.3+1
+  flutter_svg: ^2.0.10+1
+  path_provider: ^2.0.11
+  shared_preferences: ^2.1.0
+  file_picker: ^5.2.0
+  url_launcher: ^6.0.9
+  rich_editor: ^0.0.8
+  open_file: ^3.3.2
+  flutter_local_notifications: ^12.0.0
+#  flutter_quill: ^9.5.15
+  provider: ^6.0.0
+  local_auth: ^2.2.0
+  zefyrka: ^1.6.0
+  android_intent_plus: ^5.0.2
+  flutter_quill: ^6.4.4
+  flutter_colorpicker: ^1.0.3
+  permission_handler: ^11.3.1
+  image_gallery_saver: ^2.0.3
+  reorderables: ^0.6.0
+  lottie: ^3.1.2
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - lib/Images/
+
+# Add the following configuration for the app icon
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"  # Update this path to your app icon
