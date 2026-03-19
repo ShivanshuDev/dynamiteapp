@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AddFolder extends StatefulWidget {
-  const AddFolder({Key? key}) : super(key: key);
+  final String? parentName;
+  const AddFolder({Key? key, this.parentName}) : super(key: key);
 
   @override
   _AddFolderState createState() => _AddFolderState();
@@ -63,7 +64,10 @@ class _AddFolderState extends State<AddFolder> {
     if (folderData == null) {
       folderData = [];
     }
-    folderData.add('$categoryName|${selectedCategory.name}|${selectedColor.name}');
+    
+    // Save as name|icon|color|parentName
+    String parent = widget.parentName ?? '';
+    folderData.add('$categoryName|${selectedCategory.name}|${selectedColor.name}|$parent');
     await prefs.setStringList('folderData', folderData);
 
     // Optionally, show a snackbar or dialog to indicate success

@@ -30,15 +30,21 @@ class _MyFoldersState extends State<MyFolders> {
     if (folderData != null) {
       setState(() {
         _folders = folderData
-            .where((data) => data.split('|').length == 3) // Ensure the data is correctly formatted
             .map((data) {
           var parts = data.split('|');
-          return {
-            'name': parts[0],
-            'icon': parts[1],
-            'color': parts[2],
-          };
-        }).toList();
+          if (parts.length >= 3) {
+            return {
+              'name': parts[0],
+              'icon': parts[1],
+              'color': parts[2],
+              'parent': parts.length > 3 ? parts[3] : '',
+            };
+          }
+          return null;
+        })
+        .where((folder) => folder != null && (folder['parent'] == null || folder['parent'] == ''))
+        .cast<Map<String, dynamic>>()
+        .toList();
       });
     }
   }
@@ -79,7 +85,7 @@ class _MyFoldersState extends State<MyFolders> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: const Text('Delete Folder'),
-          content: Text('Are you sure you want to delete the folder "${folder['name']}"?'),
+          content: Text('Are you sure you want to delete the folder "${folder['name']}" and all its contents?'),
           actions: [
             TextButton(
               onPressed: () {
@@ -105,10 +111,37 @@ class _MyFoldersState extends State<MyFolders> {
     List<String>? folderData = prefs.getStringList('folderData');
 
     if (folderData != null) {
-      String folderString = '${folder['name']}|${folder['icon']}|${folder['color']}';
-      folderData.remove(folderString);
+      // Find all folders to delete (recursively)
+      List<String> foldersToDelete = [folder['name']];
+      _findChildFolders(folder['name'], folderData, foldersToDelete);
+
+      // Remove from folderData
+      folderData.removeWhere((data) {
+        var parts = data.split('|');
+        return foldersToDelete.contains(parts[0]);
+      });
+
       await prefs.setStringList('folderData', folderData);
+
+      // Delete items for each folder
+      for (String folderName in foldersToDelete) {
+        await prefs.remove('folder_$folderName');
+      }
+
       _loadFolders(); // Refresh the folder list
+    }
+  }
+
+  void _findChildFolders(String parentName, List<String> folderData, List<String> toDelete) {
+    for (String data in folderData) {
+      var parts = data.split('|');
+      if (parts.length > 3 && parts[3] == parentName) {
+        String childName = parts[0];
+        if (!toDelete.contains(childName)) {
+          toDelete.add(childName);
+          _findChildFolders(childName, folderData, toDelete);
+        }
+      }
     }
   }
 

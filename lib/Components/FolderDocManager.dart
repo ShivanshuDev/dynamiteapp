@@ -115,7 +115,27 @@ class _FolderDocManagerState extends State<FolderDocManager> {
                   title: Text(name),
                   trailing: IconButton(
                     icon: Icon(Icons.delete),
-                    onPressed: () => Provider.of<FileProvider>(context, listen: false).deleteFile(path, widget.folderName),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (BuildContext context) {
+                          return AlertDialog(
+                            title: const Text('Confirm Delete'),
+                            content: const Text('Are you sure you want to delete this item?'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  Provider.of<FileProvider>(context, listen: false).deleteFile(path, widget.folderName);
+                                },
+                                child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
                   ),
                   onTap: () => _openFile(path),
                 );

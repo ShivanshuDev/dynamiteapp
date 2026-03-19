@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:reorderables/reorderables.dart';
 import '../Models/NoteModel.dart';
 import '../Providers/CreateNoteProviders.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 
 class NoteEditor extends StatefulWidget {
   final Note? note;
@@ -27,6 +28,7 @@ class _NoteEditorState extends State<NoteEditor> {
   List<String> _images = [];
   List<String> _audio = [];
   List<String> _links = [];
+  bool _isPreviewMode = false;
 
   @override
   void initState() {
@@ -160,6 +162,31 @@ class _NoteEditorState extends State<NoteEditor> {
     Navigator.pop(context);
   }
 
+  void _confirmDeleteNote() {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Confirm Delete'),
+          content: const Text('Are you sure you want to delete this note?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _deleteNote();
+              },
+              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _openImagePopup(String imagePath) {
     showDialog(
       context: context,
@@ -194,13 +221,22 @@ class _NoteEditorState extends State<NoteEditor> {
           title: const Text('Edit Note'),
           actions: [
             IconButton(
+              icon: Icon(_isPreviewMode ? Icons.edit : Icons.preview),
+              tooltip: _isPreviewMode ? 'Edit' : 'Preview',
+              onPressed: () {
+                setState(() {
+                  _isPreviewMode = !_isPreviewMode;
+                });
+              },
+            ),
+            IconButton(
               icon: const Icon(Icons.save),
               onPressed: _saveNote,
             ),
             if (widget.index != null)
               IconButton(
                 icon: const Icon(Icons.delete),
-                onPressed: _deleteNote,
+                onPressed: _confirmDeleteNote,
               ),
           ],
         ),
@@ -248,15 +284,28 @@ class _NoteEditorState extends State<NoteEditor> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextField(
-                            controller: _contentController,
-                            maxLines: null,
-                            decoration: const InputDecoration(
-                              labelText: 'Content',
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.all(8.0),
-                            ),
-                          ),
+                          _isPreviewMode
+                              ? Container(
+                                  padding: const EdgeInsets.all(8.0),
+                                  width: double.infinity,
+                                  child: MarkdownBody(
+                                    data: _contentController.text.isEmpty
+                                        ? '*Nothing to preview*'
+                                        : _contentController.text,
+                                    onTapLink: (text, href, title) {
+                                      if (href != null) _openLink(href);
+                                    },
+                                  ),
+                                )
+                              : TextField(
+                                  controller: _contentController,
+                                  maxLines: null,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Content (Markdown Supported)',
+                                    border: InputBorder.none,
+                                    contentPadding: EdgeInsets.all(8.0),
+                                  ),
+                                ),
                           const SizedBox(height: 10),
                           ReorderableWrap(
                             spacing: 8.0,

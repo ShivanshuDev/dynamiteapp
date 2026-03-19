@@ -228,7 +228,27 @@ class _TextManagementState extends State<TextManagement> {
             },
             trailing: IconButton(
               icon: Icon(Icons.delete),
-              onPressed: () => _deleteText(index),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (BuildContext context) {
+                    return AlertDialog(
+                      title: const Text('Confirm Delete'),
+                      content: const Text('Are you sure you want to delete this item?'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _deleteText(index);
+                          },
+                          child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
           );
         },

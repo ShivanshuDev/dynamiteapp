@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../Models/NoteModel.dart';
 import '../Providers/CreateNoteProviders.dart';
 import 'NoteEditor.dart';
@@ -91,7 +93,16 @@ class _NoteCardState extends State<NoteCard> {
                         color: Color(widget.note.contentBgColor),
                         width: double.infinity,
                         padding: const EdgeInsets.all(8.0),
-                        child: Text(widget.note.content),
+                        child: MarkdownBody(
+                          data: widget.note.content,
+                          onTapLink: (text, href, title) async {
+                            if (href != null) {
+                              if (await canLaunch(href)) {
+                                await launch(href);
+                              }
+                            }
+                          },
+                        ),
                       ),
                   ],
                 ),

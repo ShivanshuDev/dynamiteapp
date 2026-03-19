@@ -151,7 +151,27 @@ class _ImageFileManagerState extends State<ImageFileManager> {
             title: Text(name),
             trailing: IconButton(
               icon: Icon(Icons.delete),
-              onPressed: () => _deleteFile(path),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (BuildContext context) {
+                    return AlertDialog(
+                      title: const Text('Confirm Delete'),
+                      content: const Text('Are you sure you want to delete this item?'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _deleteFile(path);
+                          },
+                          child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
             onTap: () => _openFile(path),
           );

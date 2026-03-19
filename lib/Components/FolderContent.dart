@@ -4,7 +4,9 @@ import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 import 'package:open_file/open_file.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../Providers/FileProvider.dart';
+import '../Pages/AddFolders.dart';
 import 'FolderAudioManager.dart';
 import 'FolderDocManager.dart';
 import 'FolderImageManager.dart';
@@ -22,11 +24,45 @@ class FolderContents extends StatefulWidget {
 
 class _FolderContentsState extends State<FolderContents> {
   late Future<void> _loadContentsFuture;
+  List<Map<String, dynamic>> _subFolders = [];
 
   @override
   void initState() {
     super.initState();
-    _loadContentsFuture = _loadContents();
+    _loadContentsFuture = _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    await Future.wait([
+      _loadContents(),
+      _loadSubFolders(),
+    ]);
+  }
+
+  Future<void> _loadSubFolders() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    List<String>? folderData = prefs.getStringList('folderData');
+
+    if (folderData != null) {
+      setState(() {
+        _subFolders = folderData
+            .map((data) {
+              var parts = data.split('|');
+              if (parts.length >= 4) {
+                return {
+                  'name': parts[0],
+                  'icon': parts[1],
+                  'color': parts[2],
+                  'parent': parts[3],
+                };
+              }
+              return null;
+            })
+            .where((folder) => folder != null && folder!['parent'] == widget.folderName)
+            .cast<Map<String, dynamic>>()
+            .toList();
+      });
+    }
   }
 
   Future<void> _loadContents() async {
@@ -103,8 +139,40 @@ class _FolderContentsState extends State<FolderContents> {
         return Icons.link;
       case 'text':
         return Icons.text_snippet;
+      case 'folder':
+        return Icons.folder;
       default:
         return Icons.insert_drive_file;
+    }
+  }
+
+  IconData _getFolderIcon(String iconName) {
+    switch (iconName) {
+      case 'Folder':
+        return Icons.folder;
+      case 'Image':
+        return Icons.image;
+      case 'Video':
+        return Icons.video_library;
+      case 'Audio':
+        return Icons.audiotrack;
+      default:
+        return Icons.folder;
+    }
+  }
+
+  Color _getFolderColor(String colorName) {
+    switch (colorName) {
+      case 'Red':
+        return Colors.red;
+      case 'Blue':
+        return Colors.blue;
+      case 'Green':
+        return Colors.green;
+      case 'Orange':
+        return Colors.orange;
+      default:
+        return Colors.grey;
     }
   }
 
@@ -130,6 +198,31 @@ class _FolderContentsState extends State<FolderContents> {
         );
     }
 
+  void _confirmDelete(String itemName, VoidCallback onConfirm) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Confirm Delete'),
+          content: Text('Are you sure you want to delete "$itemName"?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                onConfirm();
+              },
+              child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
@@ -139,10 +232,12 @@ class _FolderContentsState extends State<FolderContents> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Select File Type'),
+          title: const Text('Select Item Type'),
           content: SingleChildScrollView(
             child: ListBody(
               children: [
+                _buildFileTypeOption(Icons.folder_open, 'Add Folder', 
+                  null, isFolder: true),
                 _buildFileTypeOption(Icons.description, 'Document',
                     FolderDocManager(folderName: widget.folderName)),
                 _buildFileTypeOption(Icons.audiotrack, 'Audio',
@@ -161,16 +256,61 @@ class _FolderContentsState extends State<FolderContents> {
     );
   }
 
-  ListTile _buildFileTypeOption(IconData icon, String title, Widget manager) {
+  ListTile _buildFileTypeOption(IconData icon, String title, Widget? manager, {bool isFolder = false}) {
     return ListTile(
       leading: Icon(icon),
       title: Text(title),
       onTap: () {
         Navigator.of(context).pop();
-        Navigator.push(context,
-            MaterialPageRoute(builder: (context) => manager));
+        if (isFolder) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => AddFolder(parentName: widget.folderName)),
+          ).then((_) => _loadSubFolders());
+        } else if (manager != null) {
+          Navigator.push(context,
+              MaterialPageRoute(builder: (context) => manager));
+        }
       },
     );
+  }
+
+  Future<void> _deleteSubFolder(Map<String, dynamic> folder) async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    List<String>? folderData = prefs.getStringList('folderData');
+
+    if (folderData != null) {
+      // Recursive delete logic (same as in MyFolders)
+      List<String> foldersToDelete = [folder['name']];
+      _findChildFolders(folder['name'], folderData, foldersToDelete);
+
+      folderData.removeWhere((data) {
+        var parts = data.split('|');
+        return foldersToDelete.contains(parts[0]);
+      });
+
+      await prefs.setStringList('folderData', folderData);
+
+      for (String name in foldersToDelete) {
+        await prefs.remove('folder_$name');
+      }
+
+      _loadSubFolders();
+      _showSnackBar('Folder deleted successfully');
+    }
+  }
+
+  void _findChildFolders(String parentName, List<String> folderData, List<String> toDelete) {
+    for (String data in folderData) {
+      var parts = data.split('|');
+      if (parts.length > 3 && parts[3] == parentName) {
+        String childName = parts[0];
+        if (!toDelete.contains(childName)) {
+          toDelete.add(childName);
+          _findChildFolders(childName, folderData, toDelete);
+        }
+      }
+    }
   }
 
   @override
@@ -187,30 +327,66 @@ class _FolderContentsState extends State<FolderContents> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           } else if (snapshot.hasError) {
-            return const Center(child: Text('Error loading files'));
-          } else if (files.isEmpty) {
+            return const Center(child: Text('Error loading contents'));
+          } else if (files.isEmpty && _subFolders.isEmpty) {
             return Center(
-              child: SizedBox(
-                height: 300,
-                width: 400,
-                child: SvgPicture.asset('lib/Images/NoFile.svg'),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                   SizedBox(
+                    height: 200,
+                    width: 300,
+                    child: SvgPicture.asset('lib/Images/NoFile.svg'),
+                  ),
+                  const Text('No items yet'),
+                ],
               ),
             );
           } else {
-            return ListView.builder(
-              itemCount: files.length,
-              itemBuilder: (context, index) {
-                var item = files[index];
-                return ListTile(
-                  leading: Icon(_getFileTypeIcon(item.type)),
-                  title: Text(item.name),
-                  onTap: () => _openFile(item.path, item.type),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () => _deleteFile(item.path),
+            return ListView(
+              children: [
+                if (_subFolders.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Text('Folders', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ),
-                );
-              },
+                  ..._subFolders.map((folder) => ListTile(
+                    leading: Icon(_getFolderIcon(folder['icon']), color: _getFolderColor(folder['color'])),
+                    title: Text(folder['name']),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => FolderContents(folderName: folder['name'])),
+                      ).then((_) => _loadSubFolders());
+                    },
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => _confirmDelete(
+                        folder['name'],
+                        () => _deleteSubFolder(folder),
+                      ),
+                    ),
+                  )),
+                ],
+                if (files.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Text('Files', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  ...files.map((item) => ListTile(
+                    leading: Icon(_getFileTypeIcon(item.type)),
+                    title: Text(item.name),
+                    onTap: () => _openFile(item.path, item.type),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => _confirmDelete(
+                        item.name,
+                        () => _deleteFile(item.path),
+                      ),
+                    ),
+                  )),
+                ],
+              ],
             );
           }
         },
@@ -218,7 +394,7 @@ class _FolderContentsState extends State<FolderContents> {
       floatingActionButton: FloatingActionButton(
         onPressed: _showFileTypeSelectionDialog,
         child: const Icon(Icons.add),
-        tooltip: 'Add File',
+        tooltip: 'Add Item',
       ),
     );
   }

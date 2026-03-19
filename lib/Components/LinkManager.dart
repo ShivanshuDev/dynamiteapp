@@ -128,7 +128,27 @@ class _LinkManagerState extends State<LinkManager> {
             subtitle: Text(url.replaceAll('.link', '')),
             trailing: IconButton(
               icon: Icon(Icons.delete),
-              onPressed: () => _deleteLink(url),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (BuildContext context) {
+                    return AlertDialog(
+                      title: const Text('Confirm Delete'),
+                      content: const Text('Are you sure you want to delete this item?'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _deleteLink(url);
+                          },
+                          child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
             onTap: () => _openLink(url.replaceAll('.link', '')),
           );
