@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'Dashboard.dart';
 import 'NoteList.dart';
+import 'ProfilePage.dart';
 
 class NavigationExample extends StatefulWidget {
   const NavigationExample({super.key});
@@ -11,30 +12,48 @@ class NavigationExample extends StatefulWidget {
 
 class _NavigationExampleState extends State<NavigationExample> {
   int currentPageIndex = 0;
+  int previousPageIndex = 0;
 
   final List<Color> appBarColors = [
-    Colors.green,       // Home
-    Colors.green,      // Notifications
-    Colors.green,     // Messages
-    Colors.green      // Files
+    Colors.green,       // Notes
+    Colors.green,      // Files
+    Colors.green,     // Profile
+  ];
+
+  final List<String> appBarTitles = [
+    'My Notes',
+    'File Management',
+    'Profile & Settings',
   ];
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isTablet = screenWidth > 600;
     final ThemeData theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'My Storage',
-          style: TextStyle(
-            color: Colors.white,
-          ),
+        title: Text(
+          isTablet ? 'File Management System' : 'File Management',
+          style: TextStyle(fontSize: isTablet ? 22 : 18, color: Colors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: appBarColors[currentPageIndex],
+        leading: currentPageIndex == 2 // Profile page
+            ? IconButton(
+                icon: Icon(Icons.arrow_back, size: isTablet ? 30 : 24, color: Colors.white),
+                onPressed: () {
+                  setState(() {
+                    currentPageIndex = previousPageIndex;
+                  });
+                },
+              )
+            : null,
+        automaticallyImplyLeading: false, 
       ),
       bottomNavigationBar: NavigationBar(
         onDestinationSelected: (int index) {
           setState(() {
+            previousPageIndex = currentPageIndex;
             currentPageIndex = index;
           });
         },
@@ -62,67 +81,17 @@ class _NavigationExampleState extends State<NavigationExample> {
             icon: Icon(Icons.folder_outlined),
             label: 'Files',
           ),
+          NavigationDestination(
+            selectedIcon: Icon(Icons.person),
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
+          ),
         ],
       ),
-      body: <Widget>[
-        // Home page
-        // Card(
-        //   shadowColor: Colors.transparent,
-        //   margin: const EdgeInsets.all(8.0),
-        //   child: SizedBox.expand(
-        //     child: Center(
-        //       child: Text(
-        //         'Home page',
-        //         style: theme.textTheme.titleLarge,
-        //       ),
-        //     ),
-        //   ),
-        // ),
-
+      body: [
         NoteList(),
-
-        // Messages page
-        // ListView.builder(
-        //   reverse: true,
-        //   itemCount: 2,
-        //   itemBuilder: (BuildContext context, int index) {
-        //     if (index == 0) {
-        //       return Align(
-        //         alignment: Alignment.centerRight,
-        //         child: Container(
-        //           margin: const EdgeInsets.all(8.0),
-        //           padding: const EdgeInsets.all(8.0),
-        //           decoration: BoxDecoration(
-        //             color: theme.colorScheme.primary,
-        //             borderRadius: BorderRadius.circular(8.0),
-        //           ),
-        //           child: Text(
-        //             'Hello',
-        //             style: theme.textTheme.bodyLarge!.copyWith(color: theme.colorScheme.onPrimary),
-        //           ),
-        //         ),
-        //       );
-        //     }
-        //     return Align(
-        //       alignment: Alignment.centerLeft,
-        //       child: Container(
-        //         margin: const EdgeInsets.all(8.0),
-        //         padding: const EdgeInsets.all(8.0),
-        //         decoration: BoxDecoration(
-        //           color: theme.colorScheme.primary,
-        //           borderRadius: BorderRadius.circular(8.0),
-        //         ),
-        //         child: Text(
-        //           'Hi!',
-        //           style: theme.textTheme.bodyLarge!.copyWith(color: theme.colorScheme.onPrimary),
-        //         ),
-        //       ),
-        //     );
-        //   },
-        // ),
-
-        // Files page (Dashboard)
         const Dashboard(),
+        const ProfilePage(),
       ][currentPageIndex],
     );
   }

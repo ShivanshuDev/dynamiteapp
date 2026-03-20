@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:image_gallery_saver/image_gallery_saver.dart';
+import 'dart:convert'; // Added for jsonDecode/jsonEncode
 
 class ImageFileManager extends StatefulWidget {
   @override
@@ -27,8 +28,13 @@ class _ImageFileManagerState extends State<ImageFileManager> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _files = (prefs.getStringList('files') ?? []).map((e) {
-        List<String> parts = e.split('|');
-        return {"name": parts[0], "path": parts[1]};
+        if (e.startsWith('{')) {
+          var map = jsonDecode(e);
+          return {"name": map['name'].toString(), "path": map['path'].toString()};
+        } else {
+          List<String> parts = e.split('|');
+          return {"name": parts[0], "path": parts[1]};
+        }
       }).toList();
       _imageFiles = _files.where((file) => _isImageFile(File(file["path"]!))).toList();
     });
@@ -38,7 +44,7 @@ class _ImageFileManagerState extends State<ImageFileManager> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _files.add({"name": name, "path": path});
-      prefs.setStringList('files', _files.map((file) => '${file["name"]}|${file["path"]}').toList());
+      prefs.setStringList('files', _files.map((file) => jsonEncode(file)).toList());
       _imageFiles = _files.where((file) => _isImageFile(File(file["path"]!))).toList();
     });
   }
@@ -47,7 +53,7 @@ class _ImageFileManagerState extends State<ImageFileManager> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _files.removeWhere((file) => file["path"] == path);
-      prefs.setStringList('files', _files.map((file) => '${file["name"]}|${file["path"]}').toList());
+      prefs.setStringList('files', _files.map((file) => jsonEncode(file)).toList());
       _imageFiles = _files.where((file) => _isImageFile(File(file["path"]!))).toList();
     });
   }
@@ -122,9 +128,13 @@ class _ImageFileManagerState extends State<ImageFileManager> {
   }
 
   Future<void> _openFile(String path) async {
-    final result = await OpenFile.open(path);
-    if (result.type != ResultType.done) {
-      throw 'Could not open file: $path';
+    try {
+      final result = await OpenFile.open(path);
+      if (result.type != ResultType.done) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open file: $path')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error: File may no longer exist')));
     }
   }
 

@@ -17,12 +17,10 @@ dependencies:
   rich_editor: ^0.0.8
   open_file: ^3.3.2
   flutter_local_notifications: ^12.0.0
-#  flutter_quill: ^9.5.15
   provider: ^6.0.0
   local_auth: ^2.2.0
   zefyrka: ^1.6.0
   android_intent_plus: ^5.0.2
-  flutter_quill: ^6.4.4
   flutter_colorpicker: ^1.0.3
   permission_handler: ^11.3.1
   image_gallery_saver: ^2.0.3

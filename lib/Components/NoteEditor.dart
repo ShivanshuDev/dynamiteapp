@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:reorderables/reorderables.dart';
 import '../Models/NoteModel.dart';
 import '../Providers/CreateNoteProviders.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'dart:convert';
 
 class NoteEditor extends StatefulWidget {
   final Note? note;
@@ -21,22 +21,54 @@ class NoteEditor extends StatefulWidget {
 }
 
 class _NoteEditorState extends State<NoteEditor> {
-  late TextEditingController _titleController;
-  late TextEditingController _contentController;
-  late Color _titleBgColor;
-  late Color _contentBgColor;
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _contentController = TextEditingController();
+  Color _titleBgColor = Colors.white;
+  Color _contentBgColor = Colors.white;
+  double _fontSize = 16.0;
+  Color _fontColor = Colors.black;
+  bool _isBold = false;
+  bool _isItalic = false;
+  bool _isUnderline = false;
   List<String> _images = [];
   List<String> _audio = [];
   List<String> _links = [];
-  bool _isPreviewMode = false;
+  bool _isReadOnly = false;
 
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.note?.title ?? '');
-    _contentController = TextEditingController(text: widget.note?.content ?? '');
+    _titleController.text = widget.note?.title ?? '';
+    
+    String contentText = '';
+    if (widget.note?.content != null && widget.note!.content.isNotEmpty) {
+      if (widget.note!.content.startsWith('[')) {
+        try {
+          // Attempt to extract plain text from Quill JSON
+          final List<dynamic> delta = jsonDecode(widget.note!.content);
+          for (var op in delta) {
+            if (op is Map && op.containsKey('insert')) {
+              contentText += op['insert'].toString();
+            }
+          }
+        } catch (e) {
+          contentText = widget.note!.content;
+        }
+      } else {
+        contentText = widget.note!.content;
+      }
+    }
+    _contentController.text = contentText;
+
     _titleBgColor = widget.note != null ? Color(widget.note!.titleBgColor) : Colors.white;
     _contentBgColor = widget.note != null ? Color(widget.note!.contentBgColor) : Colors.white;
+    
+    _fontSize = widget.note?.fontSize ?? 16.0;
+    _fontColor = Color(widget.note?.fontColor ?? 0xFF000000);
+    _isBold = widget.note?.isBold ?? false;
+    _isItalic = widget.note?.isItalic ?? false;
+    _isUnderline = widget.note?.isUnderline ?? false;
+
     _images = widget.note?.images ?? [];
     _audio = widget.note?.audio ?? [];
     _links = widget.note?.links ?? [];
@@ -124,33 +156,28 @@ class _NoteEditorState extends State<NoteEditor> {
     final titleBgColor = _titleBgColor.value;
     final contentBgColor = _contentBgColor.value;
 
+    final updatedNote = Note(
+      title: title,
+      content: content,
+      titleBgColor: titleBgColor,
+      contentBgColor: contentBgColor,
+      images: _images,
+      audio: _audio,
+      links: _links,
+      fontSize: _fontSize,
+      fontColor: _fontColor.value,
+      isBold: _isBold,
+      isItalic: _isItalic,
+      isUnderline: _isUnderline,
+    );
+
     if (widget.index != null) {
-      // Update note
-      final updatedNote = Note(
-        title: title,
-        content: content,
-        titleBgColor: titleBgColor,
-        contentBgColor: contentBgColor,
-        images: _images,
-        audio: _audio,
-        links: _links,
-      );
       Provider.of<NoteProvider>(context, listen: false).updateNote(
         widget.index!,
         updatedNote,
       );
     } else {
-      // Add new note
-      final newNote = Note(
-        title: title,
-        content: content,
-        titleBgColor: titleBgColor,
-        contentBgColor: contentBgColor,
-        images: _images,
-        audio: _audio,
-        links: _links,
-      );
-      Provider.of<NoteProvider>(context, listen: false).addNote(newNote);
+      Provider.of<NoteProvider>(context, listen: false).addNote(updatedNote);
     }
     Navigator.pop(context);
   }
@@ -221,11 +248,11 @@ class _NoteEditorState extends State<NoteEditor> {
           title: const Text('Edit Note'),
           actions: [
             IconButton(
-              icon: Icon(_isPreviewMode ? Icons.edit : Icons.preview),
-              tooltip: _isPreviewMode ? 'Edit' : 'Preview',
+              icon: Icon(_isReadOnly ? Icons.visibility : Icons.edit),
+              tooltip: _isReadOnly ? 'Reading Mode' : 'Editing Mode',
               onPressed: () {
                 setState(() {
-                  _isPreviewMode = !_isPreviewMode;
+                  _isReadOnly = !_isReadOnly;
                 });
               },
             ),
@@ -240,22 +267,27 @@ class _NoteEditorState extends State<NoteEditor> {
               ),
           ],
         ),
-        body: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Column(
-              children: [
-                Container(
-                  color: _titleBgColor,
-                  child: TextField(
-                    controller: _titleController,
-                    decoration: const InputDecoration(
-                      labelText: 'Title',
-                      border: InputBorder.none,
-                    ),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                color: _titleBgColor,
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: TextField(
+                  controller: _titleController,
+                  style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    border: InputBorder.none,
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
+              ),
+              const SizedBox(height: 5),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: Row(
                   children: [
                     ElevatedButton(
                       onPressed: () => _pickColor(_titleBgColor, (color) {
@@ -276,101 +308,172 @@ class _NoteEditorState extends State<NoteEditor> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Container(
-                      color: _contentBgColor,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _isPreviewMode
-                              ? Container(
-                                  padding: const EdgeInsets.all(8.0),
-                                  width: double.infinity,
-                                  child: MarkdownBody(
-                                    data: _contentController.text.isEmpty
-                                        ? '*Nothing to preview*'
-                                        : _contentController.text,
-                                    onTapLink: (text, href, title) {
-                                      if (href != null) _openLink(href);
-                                    },
-                                  ),
-                                )
-                              : TextField(
-                                  controller: _contentController,
-                                  maxLines: null,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Content (Markdown Supported)',
-                                    border: InputBorder.none,
-                                    contentPadding: EdgeInsets.all(8.0),
-                                  ),
-                                ),
-                          const SizedBox(height: 10),
-                          ReorderableWrap(
-                            spacing: 8.0,
-                            runSpacing: 8.0,
-                            children: _images
-                                .map((image) => GestureDetector(
-                              key: ValueKey(image),
-                              onTap: () => _openImagePopup(image),
-                              child: Image.file(
-                                File(image),
-                                width: 100,
-                                height: 100,
-                              ),
-                            ))
-                                .toList(),
-                            onReorder: (int oldIndex, int newIndex) {
-                              setState(() {
-                                final image = _images.removeAt(oldIndex);
-                                _images.insert(newIndex, image);
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8.0,
-                            runSpacing: 8.0,
-                            children: _links
-                                .map((link) => InkWell(
-                              onTap: () => _openLink(link),
-                              child: Text(
-                                link,
-                                style: TextStyle(
-                                  color: Colors.blue,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ))
-                                .toList(),
-                          ),
-                        ],
+              ),
+              const SizedBox(height: 5),
+              const SizedBox(height: 5),
+              if (!_isReadOnly)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Row(
+                    children: [
+                      _buildFormatButton(
+                        icon: Icons.format_bold,
+                        isSelected: _isBold,
+                        onPressed: () => setState(() => _isBold = !_isBold),
                       ),
+                      _buildFormatButton(
+                        icon: Icons.format_italic,
+                        isSelected: _isItalic,
+                        onPressed: () => setState(() => _isItalic = !_isItalic),
+                      ),
+                      _buildFormatButton(
+                        icon: Icons.format_underlined,
+                        isSelected: _isUnderline,
+                        onPressed: () => setState(() => _isUnderline = !_isUnderline),
+                      ),
+                      const VerticalDivider(),
+                      DropdownButton<double>(
+                        value: _fontSize,
+                        items: [12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0]
+                            .map((size) => DropdownMenuItem(
+                                  value: size,
+                                  child: Text(size.toInt().toString()),
+                                ))
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) setState(() => _fontSize = value);
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: Icon(Icons.format_color_text, color: _fontColor),
+                        onPressed: () => _pickColor(_fontColor, (color) {
+                          setState(() => _fontColor = color);
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 5),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(8.0),
+                  color: _contentBgColor,
+                  child: TextField(
+                    controller: _contentController,
+                    maxLines: null,
+                    expands: true,
+                    readOnly: _isReadOnly,
+                    decoration: const InputDecoration(
+                      hintText: 'Start typing...',
+                      border: InputBorder.none,
+                    ),
+                    style: TextStyle(
+                      fontSize: _fontSize,
+                      color: _fontColor,
+                      fontWeight: _isBold ? FontWeight.bold : FontWeight.normal,
+                      fontStyle: _isItalic ? FontStyle.italic : FontStyle.normal,
+                      decoration: _isUnderline ? TextDecoration.underline : TextDecoration.none,
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    ElevatedButton(
-                      onPressed: _insertImage,
-                      child: const Text('Insert Image'),
+              ),
+              if (_images.isNotEmpty || _audio.isNotEmpty || _links.isNotEmpty)
+                Container(
+                  height: 120,
+                  padding: const EdgeInsets.all(8.0),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, -2))],
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Attachments', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        const SizedBox(height: 10),
+                        ReorderableWrap(
+                          spacing: 8.0,
+                          runSpacing: 8.0,
+                          children: _images
+                              .map((image) => GestureDetector(
+                                    key: ValueKey(image),
+                                    onTap: () => _openImagePopup(image),
+                                    child: Image.file(
+                                      File(image),
+                                      width: 80,
+                                      height: 80,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ))
+                              .toList(),
+                          onReorder: (int oldIndex, int newIndex) {
+                            setState(() {
+                              final image = _images.removeAt(oldIndex);
+                              _images.insert(newIndex, image);
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8.0,
+                          runSpacing: 8.0,
+                          children: _links
+                              .map((link) => InkWell(
+                                    onTap: () => _openLink(link),
+                                    child: Text(
+                                      link,
+                                      style: const TextStyle(
+                                        color: Colors.blue,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
                     ),
-                    ElevatedButton(
-                      onPressed: _insertAudio,
-                      child: const Text('Insert Audio'),
-                    ),
-                    ElevatedButton(
-                      onPressed: _insertLink,
-                      child: const Text('Insert Link'),
-                    ),
-                  ],
+                  ),
                 ),
-              ],
-            ),
-            ),
-        );
-    }
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.image, size: 20),
+                        onPressed: _insertImage,
+                        label: const Text('Image'),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.audiotrack, size: 20),
+                        onPressed: _insertAudio,
+                        label: const Text('Audio'),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.link, size: 20),
+                        onPressed: _insertLink,
+                        label: const Text('Link'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    );
+  }
+
+  Widget _buildFormatButton({required IconData icon, required bool isSelected, required VoidCallback onPressed}) {
+    return IconButton(
+      icon: Icon(icon, color: isSelected ? Theme.of(context).primaryColor : null),
+      onPressed: onPressed,
+    );
+  }
 }
+

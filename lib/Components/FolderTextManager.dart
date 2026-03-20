@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../Models/FileModel.dart';
 import '../Providers/FileProvider.dart';
+import 'RichTextEditorScreen.dart';
+import 'dart:convert';
 
 class FolderTextManagement extends StatefulWidget {
   final String folderName;
@@ -42,15 +44,21 @@ class _FolderTextManagementState extends State<FolderTextManagement> {
     );
   }
 
-  Future<void> _saveText(String name) async {
-    final content = _textController.text;
-    final filePath = _filePathController.text;
-    final combinedData = [content, filePath];
+  Future<void> _saveFile(String name, String content, String filePath, double fontSize, int fontColor, bool isBold, bool isItalic, bool isUnderline) async {
+    final metadata = {
+      'content': content,
+      'filePath': filePath,
+      'fontSize': fontSize,
+      'fontColor': fontColor,
+      'isBold': isBold,
+      'isItalic': isItalic,
+      'isUnderline': isUnderline,
+    };
 
     Provider.of<FileProvider>(context, listen: false).addFile(
       FileModel(
         name: name,
-        path: combinedData.join('||'), // Store content and path as a single string
+        path: jsonEncode(metadata),
         type: 'text',
       ),
       widget.folderName,
@@ -111,209 +119,7 @@ class _FolderTextManagementState extends State<FolderTextManagement> {
     _textController.selection = TextSelection.fromPosition(TextPosition(offset: newPosition));
   }
 
-  Future<void> _showTextInputDialog({FileModel? textFile}) async {
-    String name = textFile?.name ?? '';
-    String content = '';
-    String filePath = '';
 
-    if (textFile != null) {
-      final splitData = textFile.path.split('||');
-      content = splitData[0];
-      filePath = splitData.length > 1 ? splitData[1] : '';
-      _textController.text = content;
-      _filePathController.text = filePath;
-    } else {
-      _textController.clear();
-      _filePathController.clear();
-    }
-
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(textFile == null ? "Create New Text File" : "Edit Text File"),
-          content: SingleChildScrollView(
-            child: Column(
-              children: [
-                TextField(
-                  controller: TextEditingController(text: name),
-                  decoration: InputDecoration(
-                    labelText: "File Name",
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (value) {
-                    name = value;
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _filePathController,
-                  decoration: InputDecoration(
-                    labelText: "File Path (Optional)",
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: EdgeInsets.symmetric(vertical: 8.0),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade400),
-                    borderRadius: BorderRadius.circular(4.0),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildFormattingToolbar(),
-                      Divider(),
-                      _buildTextEditor(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text("Cancel", style: TextStyle(color: Colors.red)),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            TextButton(
-              child: Text("Save"),
-              onPressed: () {
-                if (name.trim().isNotEmpty && _textController.text.trim().isNotEmpty) {
-                  _saveText(name.trim());
-                  Navigator.of(context).pop();
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("File name and content cannot be empty.")),
-                  );
-                }
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildFormattingToolbar() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          icon: Icon(
-            Icons.format_bold,
-            color: _isBold ? Colors.blue : Colors.black,
-          ),
-          onPressed: _toggleBold,
-          tooltip: "Bold",
-        ),
-        IconButton(
-          icon: Icon(
-            Icons.format_italic,
-            color: _isItalic ? Colors.blue : Colors.black,
-          ),
-          onPressed: _toggleItalic,
-          tooltip: "Italic",
-        ),
-        IconButton(
-          icon: Icon(
-            Icons.format_underline,
-            color: _isUnderlined ? Colors.blue : Colors.black,
-          ),
-          onPressed: _toggleUnderline,
-          tooltip: "Underline",
-        ),
-        IconButton(
-          icon: Icon(Icons.format_list_bulleted),
-          onPressed: _insertBullet,
-          tooltip: "Bullet List",
-        ),
-        IconButton(
-          icon: Icon(Icons.format_list_numbered),
-          onPressed: _insertNumberedList,
-          tooltip: "Numbered List",
-        ),
-        IconButton(
-          icon: Icon(Icons.check_box),
-          onPressed: _insertChecklist,
-          tooltip: "Checklist",
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTextEditor() {
-    return Container(
-      height: 300, // Adjust height as needed
-      padding: EdgeInsets.symmetric(horizontal: 8.0),
-      child: SingleChildScrollView(
-        child: TextField(
-          controller: _textController,
-          maxLines: null,
-          decoration: InputDecoration(
-            hintText: "Enter your text here...",
-            border: InputBorder.none,
-          ),
-          style: _getCurrentTextStyle(),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showContentDialog(String title, String combinedData) async {
-    final splitData = combinedData.split('||');
-    final content = splitData[0];
-    final filePath = splitData.length > 1 ? splitData[1] : '';
-
-    print('content: $content, filePath: $filePath');
-
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(title),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  content,
-                  style: TextStyle(fontSize: 16),
-                ),
-                if (filePath.isNotEmpty) ...[
-                  SizedBox(height: 20),
-                  Text("File Path:"),
-                  Text(
-                    filePath,
-                    style: TextStyle(color: Colors.blue),
-                  ),
-                ]
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text("Close"),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            TextButton(
-              child: Text("Edit"),
-              onPressed: () {
-                Navigator.of(context).pop();
-                _showTextInputDialog(
-                  textFile: FileModel(name: title, path: combinedData, type: 'text'),
-                );
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
 
   @override
   void dispose() {
@@ -357,7 +163,48 @@ class _FolderTextManagementState extends State<FolderTextManagement> {
                           fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     onTap: () {
-                      _showContentDialog(textFile.name, textFile.path);
+                      String content = '';
+                      String filePath = '';
+                      double fontSize = 16.0;
+                      int fontColor = 0xFF000000;
+                      bool isBold = false;
+                      bool isItalic = false;
+                      bool isUnderline = false;
+
+                      try {
+                        if (textFile.path.startsWith('{')) {
+                          final data = jsonDecode(textFile.path);
+                          content = data['content'] ?? '';
+                          filePath = data['filePath'] ?? '';
+                          fontSize = (data['fontSize'] as num?)?.toDouble() ?? 16.0;
+                          fontColor = data['fontColor'] as int? ?? 0xFF000000;
+                          isBold = data['isBold'] as bool? ?? false;
+                          isItalic = data['isItalic'] as bool? ?? false;
+                          isUnderline = data['isUnderline'] as bool? ?? false;
+                        } else {
+                          final splitData = textFile.path.split('||');
+                          content = splitData[0];
+                          filePath = splitData.length > 1 ? splitData[1] : '';
+                        }
+                      } catch (e) {
+                        content = textFile.path;
+                      }
+
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => RichTextEditorScreen(
+                        title: textFile.name,
+                        content: content,
+                        filePath: filePath,
+                        showFilePath: true,
+                        initialFontSize: fontSize,
+                        initialFontColor: fontColor,
+                        initialIsBold: isBold,
+                        initialIsItalic: isItalic,
+                        initialIsUnderline: isUnderline,
+                        onSave: (newTitle, newContent, newFilePath, size, color, bold, italic, underline) {
+                           Provider.of<FileProvider>(context, listen: false).deleteFile(textFile.path, widget.folderName);
+                           _saveFile(newTitle, newContent, newFilePath ?? '', size, color, bold, italic, underline);
+                        },
+                      )));
                     },
                     trailing: IconButton(
                       icon: Icon(Icons.delete, color: Colors.red),
@@ -372,7 +219,16 @@ class _FolderTextManagementState extends State<FolderTextManagement> {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _showTextInputDialog(),
+        onPressed: () {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => RichTextEditorScreen(
+            title: '',
+            content: '',
+            showFilePath: true,
+            onSave: (title, content, filePath, size, color, bold, italic, underline) {
+               _saveFile(title, content, filePath ?? '', size, color, bold, italic, underline);
+            },
+          )));
+        },
         child: Icon(Icons.add),
         tooltip: 'Add Text File',
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
 class AddFolder extends StatefulWidget {
   final String? parentName;
@@ -65,9 +66,14 @@ class _AddFolderState extends State<AddFolder> {
       folderData = [];
     }
     
-    // Save as name|icon|color|parentName
-    String parent = widget.parentName ?? '';
-    folderData.add('$categoryName|${selectedCategory.name}|${selectedColor.name}|$parent');
+    // Save as JSON string
+    Map<String, dynamic> folderMap = {
+      'name': categoryName,
+      'icon': selectedCategory.name,
+      'color': selectedColor.name,
+      'parent': widget.parentName ?? '',
+    };
+    folderData.add(jsonEncode(folderMap));
     await prefs.setStringList('folderData', folderData);
 
     // Optionally, show a snackbar or dialog to indicate success

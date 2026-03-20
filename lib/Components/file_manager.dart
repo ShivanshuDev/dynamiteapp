@@ -108,9 +108,13 @@ class _FileManagerState extends State<FileManager> {
   }
 
   Future<void> _openFile(String path) async {
-    final result = await OpenFile.open(path);
-    if (result.type != ResultType.done) {
-      throw 'Could not open file: $path';
+    try {
+      final result = await OpenFile.open(path);
+      if (result.type != ResultType.done) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open file: $path')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error: File may no longer exist')));
     }
   }
 

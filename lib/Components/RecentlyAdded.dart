@@ -44,9 +44,13 @@ class _RecentlyAddedState extends State<RecentlyAdded> {
   }
 
   Future<void> _openFile(String path) async {
-    final result = await OpenFile.open(path);
-    if (result.type != ResultType.done) {
-      throw 'Could not open file: $path';
+    try {
+      final result = await OpenFile.open(path);
+      if (result.type != ResultType.done) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open file: $path')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error: File may no longer exist')));
     }
   }
 
@@ -64,8 +68,11 @@ class _RecentlyAddedState extends State<RecentlyAdded> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final screenWidth = MediaQuery.of(context).size.width;
+
     return SizedBox(
-      height: 350,
+      height: screenHeight * 0.4,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -74,9 +81,9 @@ class _RecentlyAddedState extends State<RecentlyAdded> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Recent',
-                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: screenWidth > 600 ? 22 : 20, fontWeight: FontWeight.bold),
                 ),
                 // Padding(
                 //   padding: const EdgeInsets.only(right: 20.0),

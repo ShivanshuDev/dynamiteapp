@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 import 'package:open_file/open_file.dart';
+import 'package:file_picker/file_picker.dart';
+import 'RichTextEditorScreen.dart';
+import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../Models/FileModel.dart';
 import '../Providers/FileProvider.dart';
 import '../Pages/AddFolders.dart';
-import 'FolderAudioManager.dart';
-import 'FolderDocManager.dart';
-import 'FolderImageManager.dart';
-import 'FolderLinkManager.dart';
+import 'FolderItemViewer.dart';
 import 'FolderTextManager.dart';
 
 class FolderContents extends StatefulWidget {
@@ -47,20 +48,28 @@ class _FolderContentsState extends State<FolderContents> {
       setState(() {
         _subFolders = folderData
             .map((data) {
-              var parts = data.split('|');
-              if (parts.length >= 4) {
-                return {
-                  'name': parts[0],
-                  'icon': parts[1],
-                  'color': parts[2],
-                  'parent': parts[3],
-                };
-              }
-              return null;
-            })
-            .where((folder) => folder != null && folder!['parent'] == widget.folderName)
-            .cast<Map<String, dynamic>>()
-            .toList();
+          if (data.startsWith('{')) {
+            var map = jsonDecode(data);
+            if (map['parent'] == widget.folderName) {
+              return map;
+            }
+            return null;
+          } else {
+            var parts = data.split('|');
+            if (parts.length >= 4 && parts[3] == widget.folderName) {
+              return {
+                'name': parts[0],
+                'icon': parts[1],
+                'color': parts[2],
+                'parent': parts[3],
+              };
+            }
+            return null;
+          }
+        })
+        .where((folder) => folder != null)
+        .cast<Map<String, dynamic>>()
+        .toList();
       });
     }
   }
@@ -77,11 +86,76 @@ class _FolderContentsState extends State<FolderContents> {
   Future<void> _openFile(String pathOrContent, String fileType) async {
     if (fileType == 'link') {
       await _openLink(pathOrContent);
+    } else if (fileType == 'text') {
+      _openTextFile(pathOrContent);
     } else if (await File(pathOrContent).exists()) {
       await _openLocalFile(pathOrContent);
     } else {
       _showContentDialog(pathOrContent);
     }
+  }
+
+  void _openTextFile(String path) {
+    String content = '';
+    String filePath = '';
+    double fontSize = 16.0;
+    int fontColor = 0xFF000000;
+    bool isBold = false;
+    bool isItalic = false;
+    bool isUnderline = false;
+
+    try {
+      if (path.startsWith('{')) {
+        final data = jsonDecode(path);
+        content = data['content'] ?? '';
+        filePath = data['filePath'] ?? '';
+        fontSize = (data['fontSize'] as num?)?.toDouble() ?? 16.0;
+        fontColor = data['fontColor'] as int? ?? 0xFF000000;
+        isBold = data['isBold'] as bool? ?? false;
+        isItalic = data['isItalic'] as bool? ?? false;
+        isUnderline = data['isUnderline'] as bool? ?? false;
+      } else {
+        final splitData = path.split('||');
+        content = splitData[0];
+        filePath = splitData.length > 1 ? splitData[1] : '';
+      }
+    } catch (e) {
+      content = path;
+    }
+
+    Navigator.push(context, MaterialPageRoute(builder: (_) => RichTextEditorScreen(
+      title: 'View Text', // Ideally pass the actual file name
+      content: content,
+      filePath: filePath,
+      showFilePath: true,
+      initialFontSize: fontSize,
+      initialFontColor: fontColor,
+      initialIsBold: isBold,
+      initialIsItalic: isItalic,
+      initialIsUnderline: isUnderline,
+      onSave: (newTitle, newContent, newFilePath, size, color, bold, italic, underline) {
+        // Find the file model with this path and update it
+        final fileProvider = Provider.of<FileProvider>(context, listen: false);
+        final fileModel = fileProvider.files.firstWhere((f) => f.path == path);
+        
+        fileProvider.deleteFile(path, widget.folderName);
+        
+        final metadata = {
+          'content': newContent,
+          'filePath': newFilePath ?? '',
+          'fontSize': size,
+          'fontColor': color,
+          'isBold': bold,
+          'isItalic': italic,
+          'isUnderline': underline,
+        };
+        
+        fileProvider.addFile(
+          FileModel(name: newTitle, path: jsonEncode(metadata), type: 'text'),
+          widget.folderName,
+        );
+      },
+    )));
   }
 
   Future<void> _openLink(String path) async {
@@ -239,13 +313,13 @@ class _FolderContentsState extends State<FolderContents> {
                 _buildFileTypeOption(Icons.folder_open, 'Add Folder', 
                   null, isFolder: true),
                 _buildFileTypeOption(Icons.description, 'Document',
-                    FolderDocManager(folderName: widget.folderName)),
+                    FolderItemViewer(folderName: widget.folderName, itemType: 'document')),
                 _buildFileTypeOption(Icons.audiotrack, 'Audio',
-                    FolderMusicFileManager(folderName: widget.folderName)),
+                    FolderItemViewer(folderName: widget.folderName, itemType: 'audio')),
                 _buildFileTypeOption(Icons.photo, 'Photo',
-                    FolderImageManager(folderName: widget.folderName)),
+                    FolderItemViewer(folderName: widget.folderName, itemType: 'image')),
                 _buildFileTypeOption(Icons.link, 'Link',
-                    FolderLinkManager(folderName: widget.folderName)),
+                    FolderItemViewer(folderName: widget.folderName, itemType: 'link')),
                 _buildFileTypeOption(Icons.text_snippet, 'Text',
                     FolderTextManagement(folderName: widget.folderName)),
               ],
@@ -284,9 +358,15 @@ class _FolderContentsState extends State<FolderContents> {
       List<String> foldersToDelete = [folder['name']];
       _findChildFolders(folder['name'], folderData, foldersToDelete);
 
+      // Remove from folderData
       folderData.removeWhere((data) {
-        var parts = data.split('|');
-        return foldersToDelete.contains(parts[0]);
+        String name;
+        if (data.startsWith('{')) {
+          name = jsonDecode(data)['name'];
+        } else {
+          name = data.split('|')[0];
+        }
+        return foldersToDelete.contains(name);
       });
 
       await prefs.setStringList('folderData', folderData);
@@ -302,10 +382,22 @@ class _FolderContentsState extends State<FolderContents> {
 
   void _findChildFolders(String parentName, List<String> folderData, List<String> toDelete) {
     for (String data in folderData) {
-      var parts = data.split('|');
-      if (parts.length > 3 && parts[3] == parentName) {
-        String childName = parts[0];
-        if (!toDelete.contains(childName)) {
+      String childName = "";
+      String parentRef = "";
+      if (data.startsWith('{')) {
+        var map = jsonDecode(data);
+        childName = map['name'] ?? '';
+        parentRef = map['parent'] ?? '';
+      } else {
+        var parts = data.split('|');
+        if (parts.length > 3) {
+          childName = parts[0];
+          parentRef = parts[3];
+        }
+      }
+
+      if (parentRef == parentName) {
+        if (!toDelete.contains(childName) && childName.isNotEmpty) {
           toDelete.add(childName);
           _findChildFolders(childName, folderData, toDelete);
         }

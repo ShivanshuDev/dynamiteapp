@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'dart:convert';
 
 class LinkManager extends StatefulWidget {
   @override
@@ -21,18 +22,24 @@ class _LinkManagerState extends State<LinkManager> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _links = (prefs.getStringList('links') ?? []).map((e) {
-        List<String> parts = e.split('|');
-        return {"name": parts[0], "url": parts[1]};
+        if (e.startsWith('{')) {
+          var map = jsonDecode(e);
+          return {"name": map['name'].toString(), "url": map['url'].toString()};
+        } else {
+          List<String> parts = e.split('|');
+          return {"name": parts[0], "url": parts[1]};
+        }
       }).toList();
     });
   }
 
   Future<void> _saveLink(String name, String url) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    String path = '$url.link'; // Add the .link extension to the URL
+    // The .link extension was previously added to the URL when saving.
+    // Now, we will save the URL as is, and handle the .link suffix only for display/opening if it exists from old data.
     setState(() {
-      _links.add({"name": name, "url": path});
-      prefs.setStringList('links', _links.map((link) => '${link["name"]}|${link["url"]}').toList());
+      _links.add({"name": name, "url": url});
+      prefs.setStringList('links', _links.map((link) => jsonEncode(link)).toList());
     });
   }
 
@@ -40,7 +47,7 @@ class _LinkManagerState extends State<LinkManager> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _links.removeWhere((link) => link["url"] == url);
-      prefs.setStringList('links', _links.map((link) => '${link["name"]}|${link["url"]}').toList());
+      prefs.setStringList('links', _links.map((link) => jsonEncode(link)).toList());
     });
   }
 

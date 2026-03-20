@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'RichTextEditorScreen.dart';
 
 class TextManagement extends StatefulWidget {
   @override
@@ -19,187 +20,103 @@ class _TextManagementState extends State<TextManagement> {
   }
 
   Future<void> _loadTexts() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _texts = (prefs.getStringList('texts') ?? []).map((e) {
-        return Map<String, dynamic>.from(jsonDecode(e));
-      }).toList();
-    });
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      final List<String> textFiles = prefs.getStringList('textFiles') ?? [];
+      setState(() {
+        _texts = textFiles.map((e) {
+          try {
+            if (e.startsWith('{')) {
+              var map = jsonDecode(e);
+              return {
+                "name": map['name']?.toString() ?? 'Unnamed',
+                "content": map['content']?.toString() ?? '',
+                "fontSize": (map['fontSize'] as num?)?.toDouble() ?? 14.0,
+                "fontColor": map['fontColor'] as int? ?? 0xFF000000,
+                "isBold": map['isBold'] as bool? ?? false,
+                "isItalic": map['isItalic'] as bool? ?? false,
+                "isUnderline": map['isUnderline'] as bool? ?? false,
+                "path": map['path']?.toString() ?? '',
+              };
+            } else {
+              List<String> parts = e.split('|');
+              return {
+                "name": parts.isNotEmpty ? parts[0] : 'Unnamed',
+                "content": parts.length > 1 ? parts[1] : '',
+                "fontSize": 14.0,
+                "fontColor": 0xFF000000,
+                "isBold": false,
+                "isItalic": false,
+                "isUnderline": false,
+                "path": parts.isNotEmpty ? '${parts[0]}.txt' : '',
+              };
+            }
+          } catch (e) {
+            return {
+              "name": 'Error Loading',
+              "content": 'Error decoding JSON',
+              "fontSize": 14.0,
+              "fontColor": 0xFF000000,
+              "isBold": false,
+              "isItalic": false,
+              "isUnderline": false,
+              "path": '',
+            };
+          }
+        }).toList();
+      });
+    } catch (e) {
+      print('Error loading texts: $e');
+    }
   }
 
-  Future<void> _saveText(String name, String content, double fontSize, bool isBold, String fontStyle) async {
+  Future<void> _saveText(String name, String content, double fontSize, int fontColor, bool isBold, bool isItalic, bool isUnderline) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String path = '$name.txt';
+    final newItem = {
+      "name": name,
+      "content": content,
+      "fontSize": fontSize,
+      "fontColor": fontColor,
+      "isBold": isBold,
+      "isItalic": isItalic,
+      "isUnderline": isUnderline,
+      "path": path,
+    };
+    
     setState(() {
-      _texts.add({
-        "name": name,
-        "content": content,
-        "fontSize": fontSize,
-        "isBold": isBold,
-        "fontStyle": fontStyle,
-        "path": path,
-      });
-      print('_texts $_texts');
-      prefs.setStringList('texts', _texts.map((text) => jsonEncode(text)).toList());
+      _texts = List.from(_texts)..add(newItem);
     });
+    
+    await prefs.setStringList('textFiles', _texts.map((text) => jsonEncode(text)).toList());
   }
 
   Future<void> _deleteText(int index) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _texts.removeAt(index);
-      prefs.setStringList('texts', _texts.map((text) => jsonEncode(text)).toList());
+      prefs.setStringList('textFiles', _texts.map((text) => jsonEncode(text)).toList());
     });
   }
 
-  Future<void> _showTextInputDialog({Map<String, dynamic>? textData}) async {
-    String name = textData?["name"] ?? "";
-    String content = textData?["content"] ?? "";
-    double fontSize = textData?["fontSize"] ?? 14.0;
-    bool isBold = textData?["isBold"] ?? false;
-    String fontStyle = textData?["fontStyle"] ?? 'Normal';
-
-    TextEditingController nameController = TextEditingController(text: name);
-    TextEditingController contentController = TextEditingController(text: content);
-
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(textData == null ? "Enter Text Details" : "Edit Text Details"),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameController,
-                  decoration: InputDecoration(hintText: "Text Name"),
-                ),
-                TextField(
-                  controller: contentController,
-                  maxLines: 10,
-                  decoration: InputDecoration(hintText: "Text Content"),
-                  inputFormatters: [LengthLimitingTextInputFormatter(1000)],
-                ),
-                Row(
-                  children: [
-                    Text('Font Size: '),
-                    Expanded(
-                      child: Slider(
-                        min: 10,
-                        max: 30,
-                        value: fontSize,
-                        onChanged: (value) {
-                          setState(() {
-                            fontSize = value;
-                          });
-                        },
-                      ),
-                    ),
-                    Text(fontSize.toStringAsFixed(0)),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Text('Bold: '),
-                    Checkbox(
-                      value: isBold,
-                      onChanged: (value) {
-                        setState(() {
-                          isBold = value!;
-                        });
-                      },
-                    ),
-                  ],
-                ),
-                DropdownButton<String>(
-                  value: fontStyle,
-                  items: <String>['Normal', 'Italic'].map((String value) {
-                    return DropdownMenuItem<String>(
-                      value: value,
-                      child: Text(value),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() {
-                      fontStyle = value!;
-                    });
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text("Cancel"),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-            TextButton(
-              child: Text("Save"),
-              onPressed: () {
-                if (nameController.text.isNotEmpty && contentController.text.isNotEmpty) {
-                  if (textData == null) {
-                    _saveText(nameController.text, contentController.text, fontSize, isBold, fontStyle);
-                  } else {
-                    _editText(textData, nameController.text, contentController.text, fontSize, isBold, fontStyle);
-                  }
-                  Navigator.of(context).pop();
-                }
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _editText(Map<String, dynamic> textData, String name, String content, double fontSize, bool isBold, String fontStyle) async {
+  Future<void> _editText(int index, String name, String content, double fontSize, int fontColor, bool isBold, bool isItalic, bool isUnderline) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    int index = _texts.indexOf(textData);
     String path = '$name.txt';
     setState(() {
       _texts[index] = {
         "name": name,
         "content": content,
         "fontSize": fontSize,
+        "fontColor": fontColor,
         "isBold": isBold,
-        "fontStyle": fontStyle,
+        "isItalic": isItalic,
+        "isUnderline": isUnderline,
         "path": path,
       };
-      prefs.setStringList('texts', _texts.map((text) => jsonEncode(text)).toList());
+      prefs.setStringList('textFiles', _texts.map((text) => jsonEncode(text)).toList());
     });
   }
 
-  Future<void> _showContentDialog(String content, double fontSize, bool isBold, String fontStyle) async {
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text("Text Content"),
-          content: SingleChildScrollView(
-            child: Text(
-              content,
-              style: TextStyle(
-                fontSize: fontSize,
-                fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-                fontStyle: fontStyle == 'Italic' ? FontStyle.italic : FontStyle.normal,
-              ),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text("Close"),
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,14 +134,28 @@ class _TextManagementState extends State<TextManagement> {
           return ListTile(
             title: Text(
               textData["name"], // Display the name
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: textData["fontSize"],
+                fontSize: (textData["fontSize"] as double).clamp(12.0, 24.0),
+                color: Color(textData["fontColor"] ?? 0xFF000000),
                 fontWeight: textData["isBold"] ? FontWeight.bold : FontWeight.normal,
-                fontStyle: textData["fontStyle"] == 'Italic' ? FontStyle.italic : FontStyle.normal,
+                fontStyle: (textData["isItalic"] ?? false) ? FontStyle.italic : FontStyle.normal,
+                decoration: (textData["isUnderline"] ?? false) ? TextDecoration.underline : TextDecoration.none,
               ),
             ),
             onTap: () {
-              _showContentDialog(textData["content"], textData["fontSize"], textData["isBold"], textData["fontStyle"]); // Show content on tap
+              Navigator.push(context, MaterialPageRoute(builder: (_) => RichTextEditorScreen(
+                title: textData["name"],
+                content: textData["content"],
+                initialFontSize: textData["fontSize"],
+                initialFontColor: textData["fontColor"] ?? 0xFF000000,
+                initialIsBold: textData["isBold"],
+                initialIsItalic: textData["isItalic"] ?? false,
+                initialIsUnderline: textData["isUnderline"] ?? false,
+                onSave: (title, content, _, size, color, bold, italic, underline) => 
+                    _editText(index, title, content, size, color, bold, italic, underline),
+              )));
             },
             trailing: IconButton(
               icon: Icon(Icons.delete),
@@ -254,7 +185,14 @@ class _TextManagementState extends State<TextManagement> {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _showTextInputDialog(), // Open dialog to add new text
+        onPressed: () {
+          Navigator.push(context, MaterialPageRoute(builder: (_) => RichTextEditorScreen(
+            title: '',
+            content: '',
+            onSave: (title, content, _, size, color, bold, italic, underline) => 
+                _saveText(title, content, size, color, bold, italic, underline),
+          )));
+        }, // Open dialog to add new text
         child: Icon(Icons.add),
       ),
     );

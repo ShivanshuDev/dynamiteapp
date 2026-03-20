@@ -4,6 +4,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../Models/NoteModel.dart';
 import '../Providers/CreateNoteProviders.dart';
+import 'dart:convert';
 import 'NoteEditor.dart';
 
 class NoteList extends StatelessWidget {
@@ -93,16 +94,18 @@ class _NoteCardState extends State<NoteCard> {
                         color: Color(widget.note.contentBgColor),
                         width: double.infinity,
                         padding: const EdgeInsets.all(8.0),
-                        child: MarkdownBody(
-                          data: widget.note.content,
-                          onTapLink: (text, href, title) async {
-                            if (href != null) {
-                              if (await canLaunch(href)) {
-                                await launch(href);
-                              }
-                            }
-                          },
-                        ),
+                        child: widget.note.content.startsWith('[')
+                            ? _buildTextPreview(widget.note)
+                            : MarkdownBody(
+                                data: widget.note.content,
+                                onTapLink: (text, href, title) async {
+                                  if (href != null) {
+                                    if (await canLaunch(href)) {
+                                      await launch(href);
+                                    }
+                                  }
+                                },
+                              ),
                       ),
                   ],
                 ),
@@ -134,7 +137,37 @@ class _NoteCardState extends State<NoteCard> {
                 ),
               ],
             ),
-            ),
-        );
+        ),
+    );
+  }
+
+  Widget _buildTextPreview(Note note) {
+    String contentText = note.content;
+    if (contentText.startsWith('[')) {
+      try {
+        final List<dynamic> delta = jsonDecode(contentText);
+        contentText = '';
+        for (var op in delta) {
+          if (op is Map && op.containsKey('insert')) {
+            contentText += op['insert'].toString();
+          }
+        }
+      } catch (e) {
+        // Fallback to original content if decoding fails
+      }
     }
+
+    return Text(
+      contentText,
+      maxLines: 5,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: note.fontSize,
+        color: Color(note.fontColor),
+        fontWeight: note.isBold ? FontWeight.bold : FontWeight.normal,
+        fontStyle: note.isItalic ? FontStyle.italic : FontStyle.normal,
+        decoration: note.isUnderline ? TextDecoration.underline : TextDecoration.none,
+      ),
+    );
+  }
 }

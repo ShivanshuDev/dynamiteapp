@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import '../Models/FileModel.dart';
 
 class FileProvider with ChangeNotifier {
@@ -15,11 +16,16 @@ class FileProvider with ChangeNotifier {
     if (storedFiles != null) {
       print('from if $storedFiles');
       _files = storedFiles.map((data) {
-        var parts = data.split('|');
-        if (parts.length >= 3) {
-          return FileModel(name: parts[0], path: parts[1], type: parts[2]);
+        if (data.startsWith('{')) {
+          var map = jsonDecode(data);
+          return FileModel(name: map['name'], path: map['path'], type: map['type']);
         } else {
-          return null;
+          var parts = data.split('|');
+          if (parts.length >= 3) {
+            return FileModel(name: parts[0], path: parts[1], type: parts[2]);
+          } else {
+            return null;
+          }
         }
       }).where((file) => file != null).cast<FileModel>().toList();
     } else {
@@ -35,7 +41,11 @@ class FileProvider with ChangeNotifier {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _files.removeWhere((file) => file.path == path);
 
-    List<String> updatedFiles = _files.map((file) => '${file.name}|${file.path}|${file.type}').toList();
+    List<String> updatedFiles = _files.map((file) => jsonEncode({
+      'name': file.name,
+      'path': file.path,
+      'type': file.type,
+    })).toList();
     await prefs.setStringList('folder_$folderName', updatedFiles);
 
     print('File deleted: $path');
@@ -46,7 +56,11 @@ class FileProvider with ChangeNotifier {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _files.add(file);
 
-    List<String> updatedFiles = _files.map((f) => '${f.name}|${f.path}|${f.type}').toList();
+    List<String> updatedFiles = _files.map((f) => jsonEncode({
+      'name': f.name,
+      'path': f.path,
+      'type': f.type,
+    })).toList();
     await prefs.setStringList('folder_$folderName', updatedFiles);
 
     notifyListeners();

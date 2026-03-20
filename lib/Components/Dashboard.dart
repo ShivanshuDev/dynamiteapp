@@ -2,7 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:studymaterial/Components/Categories.dart';
 import 'package:studymaterial/Components/MyFolders.dart';
+import 'package:studymaterial/Components/ProfilePage.dart';
 
+import 'package:provider/provider.dart';
+import '../Providers/ThemeProvider.dart';
 import 'RecentlyAdded.dart';
 import 'SearchPage.dart';
 
@@ -24,26 +27,6 @@ class _DashboardState extends State<Dashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AppBar(
-          title: const Text('File Management'),
-          actions: [
-            Container(
-              padding: const EdgeInsets.only(right: 16.0), // Optional padding for better alignment
-              child: IconButton(
-                iconSize: 32.0, // Increase the size of the icon
-                icon: const Icon(Icons.search),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => SearchPage()),
-                  );
-                  // Handle search icon press
-                  print('Search icon pressed');
-                },
-              ),
-            ),
-          ],
-        ),
         body: SafeArea(
             child: RefreshIndicator(
               onRefresh: _refresh,

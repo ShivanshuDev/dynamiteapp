@@ -4,6 +4,7 @@ import 'Components/Dashboard.dart';
 import 'Components/SplashScreen.dart';
 import 'Providers/CreateNoteProviders.dart';
 import 'Providers/FileProvider.dart';
+import 'Providers/ThemeProvider.dart';
 
 void main() {
   runApp(
@@ -15,20 +16,29 @@ void main() {
         ChangeNotifierProvider(
           create: (context) => NoteProvider(), // Initialize NoteProvider
         ),
-      ],
-      child: MaterialApp(
-        title: 'studymaterial',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-          useMaterial3: true,
+        ChangeNotifierProvider(
+          create: (context) => ThemeProvider(),
         ),
-        home: SplashScreen(),
-        // Define your routes here if you have any
-        routes: {
-          // Example route definitions
-          '/dashboard': (context) => const Dashboard(),
-          // Add other routes here
+      ],
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return MaterialApp(
+            title: 'studymaterial',
+            debugShowCheckedModeBanner: false,
+            themeMode: themeProvider.themeMode,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple, brightness: Brightness.light),
+              useMaterial3: true,
+            ),
+            darkTheme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple, brightness: Brightness.dark),
+              useMaterial3: true,
+            ),
+            home: SplashScreen(),
+            routes: {
+              '/dashboard': (context) => const Dashboard(),
+            },
+          );
         },
       ),
     ),

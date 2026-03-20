@@ -10,6 +10,11 @@ class Note {
   List<String> links;
   bool isPinned;
   bool isFavorite;
+  double fontSize;
+  int fontColor;
+  bool isBold;
+  bool isItalic;
+  bool isUnderline;
 
   Note({
     required this.title,
@@ -21,6 +26,11 @@ class Note {
     this.links = const [],
     this.isPinned = false,
     this.isFavorite = false,
+    this.fontSize = 16.0,
+    this.fontColor = 0xFF000000,
+    this.isBold = false,
+    this.isItalic = false,
+    this.isUnderline = false,
   });
 
   factory Note.fromJson(Map<String, dynamic> json) {
@@ -29,25 +39,35 @@ class Note {
       content: json['content'],
       titleBgColor: json['titleBgColor'],
       contentBgColor: json['contentBgColor'],
-      images: List<String>.from(json['images']),
-      audio: List<String>.from(json['audio']),
-      links: List<String>.from(json['links']),
-      isPinned: json['isPinned'],
-      isFavorite: json['isFavorite'],
+      images: json['images'] != null ? List<String>.from(json['images']) : [],
+      audio: json['audio'] != null ? List<String>.from(json['audio']) : [],
+      links: json['links'] != null ? List<String>.from(json['links']) : [],
+      isPinned: json['isPinned'] ?? false,
+      isFavorite: json['isFavorite'] ?? false,
+      fontSize: (json['fontSize'] ?? 16.0).toDouble(),
+      fontColor: json['fontColor'] ?? 0xFF000000,
+      isBold: json['isBold'] ?? false,
+      isItalic: json['isItalic'] ?? false,
+      isUnderline: json['isUnderline'] ?? false,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-    'title': title,
-    'content': content,
-    'titleBgColor': titleBgColor,
-    'contentBgColor': contentBgColor,
-    'images': images,
-    'audio': audio,
-    'links': links,
-    'isPinned': isPinned,
-    'isFavorite': isFavorite,
+      'title': title,
+      'content': content,
+      'titleBgColor': titleBgColor,
+      'contentBgColor': contentBgColor,
+      'images': images,
+      'audio': audio,
+      'links': links,
+      'isPinned': isPinned,
+      'isFavorite': isFavorite,
+      'fontSize': fontSize,
+      'fontColor': fontColor,
+      'isBold': isBold,
+      'isItalic': isItalic,
+      'isUnderline': isUnderline,
     };
-    }
+  }
 }

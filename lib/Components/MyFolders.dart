@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import '../Pages/AddFolders.dart';
 import '../Providers/FileProvider.dart';
 import 'FolderContent.dart';
@@ -31,16 +32,20 @@ class _MyFoldersState extends State<MyFolders> {
       setState(() {
         _folders = folderData
             .map((data) {
-          var parts = data.split('|');
-          if (parts.length >= 3) {
-            return {
-              'name': parts[0],
-              'icon': parts[1],
-              'color': parts[2],
-              'parent': parts.length > 3 ? parts[3] : '',
-            };
+          if (data.startsWith('{')) {
+            return jsonDecode(data);
+          } else {
+            var parts = data.split('|');
+            if (parts.length >= 3) {
+              return {
+                'name': parts[0],
+                'icon': parts[1],
+                'color': parts[2],
+                'parent': parts.length > 3 ? parts[3] : '',
+              };
+            }
+            return null;
           }
-          return null;
         })
         .where((folder) => folder != null && (folder['parent'] == null || folder['parent'] == ''))
         .cast<Map<String, dynamic>>()
@@ -117,8 +122,13 @@ class _MyFoldersState extends State<MyFolders> {
 
       // Remove from folderData
       folderData.removeWhere((data) {
-        var parts = data.split('|');
-        return foldersToDelete.contains(parts[0]);
+        String name;
+        if (data.startsWith('{')) {
+          name = jsonDecode(data)['name'];
+        } else {
+          name = data.split('|')[0];
+        }
+        return foldersToDelete.contains(name);
       });
 
       await prefs.setStringList('folderData', folderData);
@@ -134,10 +144,22 @@ class _MyFoldersState extends State<MyFolders> {
 
   void _findChildFolders(String parentName, List<String> folderData, List<String> toDelete) {
     for (String data in folderData) {
-      var parts = data.split('|');
-      if (parts.length > 3 && parts[3] == parentName) {
-        String childName = parts[0];
-        if (!toDelete.contains(childName)) {
+      String childName = "";
+      String parentRef = "";
+      if (data.startsWith('{')) {
+        var map = jsonDecode(data);
+        childName = map['name'] ?? '';
+        parentRef = map['parent'] ?? '';
+      } else {
+        var parts = data.split('|');
+        if (parts.length > 3) {
+          childName = parts[0];
+          parentRef = parts[3];
+        }
+      }
+
+      if (parentRef == parentName) {
+        if (!toDelete.contains(childName) && childName.isNotEmpty) {
           toDelete.add(childName);
           _findChildFolders(childName, folderData, toDelete);
         }
@@ -153,19 +175,22 @@ class _MyFoldersState extends State<MyFolders> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isTablet = screenWidth > 600;
+
     return SizedBox(
-        height: 270,
+        height: isTablet ? 360 : 300,
         child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 15),
+              Padding(
+                padding: const EdgeInsets.only(left: 15),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'My Folders',
-                      style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: isTablet ? 22 : 20, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -186,12 +211,13 @@ class _MyFoldersState extends State<MyFolders> {
                       color: const Color.fromRGBO(167, 242, 190, 1), // Background color
                       borderRadius: BorderRadius.circular(16.0), // Border radius
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text(
                         '+ Add Folder',
                         style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.black, // Optional: Make the text look like a link
+                          fontSize: isTablet ? 16 : 14,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black, 
                         ),
                       ),
                     ),
@@ -224,11 +250,11 @@ class _MyFoldersState extends State<MyFolders> {
                                   _showDeleteDialog(context, folder);
                                 },
                                 child: Container(
-                                  height: 180.0,
-                                  width: 130.0,
+                                  height: isTablet ? 220.0 : 180.0,
+                                  width: isTablet ? 160.0 : 130.0,
                                   decoration: BoxDecoration(
                                     color: _getColor(folder['color']).withOpacity(0.1), // Background color
-                                    borderRadius: BorderRadius.circular(16.0), // Border radius
+                                    borderRadius: BorderRadius.circular(isTablet ? 20.0 : 16.0), // Border radius
                                   ),
                                   child: Padding(
                                     padding: const EdgeInsets.all(15.0),
@@ -236,17 +262,17 @@ class _MyFoldersState extends State<MyFolders> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Icon(_getIcon(folder['icon']), size: 60, color: _getColor(folder['color'])),
+                                        Icon(_getIcon(folder['icon']), size: isTablet ? 80 : 60, color: _getColor(folder['color'])),
                                         Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               folder['name'],
-                                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                                              style: TextStyle(fontSize: isTablet ? 20 : 16, fontWeight: FontWeight.bold),
                                             ),
                                             Text(
                                               '$itemCount Items',
-                                              style: const TextStyle(fontWeight: FontWeight.bold),
+                                              style: TextStyle(fontSize: isTablet ? 15 : 13, color: Colors.grey[700]),
                                             ),
                                           ],
                                         ),
